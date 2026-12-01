@@ -1,1 +1,44 @@
-# Reviz-ISTQB-IA-web
+# Réviz · ISTQB® CT-AI v2.0
+
+Réviz aide à préparer la certification ISTQB® Test d’IA avec sept chapitres, quatorze fiches express et 270 questions en français. Le quiz permet de travailler par chapitre, série et barème. L’examen blanc suit la répartition officielle de 40 questions sur 44 points et propose un temps de 60 ou 75 minutes. Les questions qui demandent un calcul ouvrent une calculatrice à la demande.
+
+La progression, les sessions et l’historique sont enregistrés dans le navigateur. Après une première visite en HTTPS, le site peut s’ouvrir hors connexion. La progression dépend du navigateur et de son espace de stockage.
+
+Le contenu de révision provient de la version Android 1.6.0. Réviz est un support indépendant. [Sources de la version Android](https://github.com/Virlez/Reviz-ISTQB-IA/tree/v1.6.0) · [Syllabus ISTQB®](https://istqb.org/certifications/certified-tester-ai-testing-ct-ai/)
+
+## Développement
+
+Avec Node.js 24.
+
+```sh
+npm ci
+npm start
+```
+
+Le serveur local ouvre le site à l’adresse `http://127.0.0.1:4173/Reviz-ISTQB-IA-web/`. L’application utilise des modules JavaScript natifs, du HTML et du CSS. Les données se trouvent dans `src/study-content.json`. Le moteur de quiz, la persistance et le rendu sont séparés dans `src/assets/`.
+
+`npm run build` produit `dist/`, qui contient le site, ses ressources et le service worker. Toutes les adresses de ressources sont relatives pour fonctionner au sous-chemin d’un dépôt GitHub Pages.
+
+## Vérification
+
+```sh
+npm test
+npm run test:mutation
+npx playwright install chromium
+npm run test:e2e
+```
+
+| Niveau | Comportements vérifiés |
+| --- | --- |
+| Composants | La calculatrice respecte les priorités, la notation française et les erreurs de saisie. Le tirage respecte le barème et la correction exige toutes les réponses attendues. |
+| Données et intégration | La banque couvre les objectifs du syllabus. Les réponses partielles, les échéances et les chapitres lus survivent à la reprise. Un instantané invalide est isolé. |
+| Système | Les scénarios Android ont été adaptés à Playwright sur Chromium en bureau et en vue mobile. Ils couvrent les fiches, le quiz, l’examen à 60 ou 75 minutes, la reprise, l’expiration et le fonctionnement hors connexion au sous-chemin de Pages. |
+| Mutation | Dix changements ciblés sont injectés dans une copie temporaire. Chaque changement doit déclencher l’échec du test attendu. |
+
+## Publication sur GitHub Pages
+
+1. Dans les paramètres du dépôt Web, ouvre **Pages** et choisis **GitHub Actions** comme source.
+2. Sur `main`, lance **Actions → Vérification Web et GitHub Pages → Run workflow** en cochant **Publier le site sur GitHub Pages**.
+3. Le workflow publie `dist/` une fois les tests passés. Le lien du site apparaît dans l’environnement GitHub Pages.
+
+[Paramètres GitHub Pages du dépôt](https://github.com/Virlez/Reviz-ISTQB-IA-web/settings/pages)
