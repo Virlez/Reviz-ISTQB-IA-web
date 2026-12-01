@@ -14,8 +14,9 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.REVIZ_CHROMIUM_PATH },
   },
   projects: [
-    { name: 'Bureau', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
-    { name: 'Mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'Bureau', testIgnore: '**/layout.spec.mjs', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
+    { name: 'Mobile', testIgnore: '**/layout.spec.mjs', use: { ...devices['Pixel 7'] } },
+    { name: 'Affichage', testMatch: '**/layout.spec.mjs', use: { browserName: 'chromium' } },
   ],
   webServer: {
     command: 'npm run start',

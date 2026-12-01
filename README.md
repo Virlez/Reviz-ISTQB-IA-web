@@ -32,7 +32,7 @@ npm run test:e2e
 | --- | --- |
 | Composants | La calculatrice respecte les priorités, la notation française et les erreurs de saisie. Le tirage respecte le barème et la correction exige toutes les réponses attendues. |
 | Données et intégration | La banque couvre les objectifs du syllabus. Les réponses partielles, les échéances et les chapitres lus survivent à la reprise. Un instantané invalide est isolé. |
-| Système | Les scénarios Android ont été adaptés à Playwright sur Chromium en bureau et en vue mobile. Ils couvrent les fiches, le quiz, l’examen à 60 ou 75 minutes, la reprise, l’expiration et le fonctionnement hors connexion au sous-chemin de Pages. |
+| Système | Les scénarios Android ont été adaptés à Playwright sur Chromium en bureau et en vue mobile. Ils couvrent les fiches, le quiz, l’examen à 60 ou 75 minutes, la reprise, l’expiration et le fonctionnement hors connexion au sous-chemin de Pages. Les tests d’affichage vérifient aussi les tablettes en portrait et en paysage, les téléphones de 320 pixels de large, la calculatrice en paysage et le texte à 200 %. |
 | Mutation | Dix changements ciblés sont injectés dans une copie temporaire. Chaque changement doit déclencher l’échec du test attendu. |
 
 ## Publication sur GitHub Pages

@@ -61,6 +61,7 @@ function readable(expression) {
 }
 
 export function mountCalculator(dialog) {
+  const readout = dialog.querySelector('.calculator-readout');
   const previous = dialog.querySelector('#calculator-previous');
   const display = dialog.querySelector('#calculator-display');
   const feedback = dialog.querySelector('#calculator-feedback');
@@ -113,6 +114,7 @@ export function mountCalculator(dialog) {
       evaluated = false;
     }
     display.textContent = readable(expression) || '0';
+    readout.scrollTop = readout.scrollHeight;
   }
 
   dialog.addEventListener('click', event => {
