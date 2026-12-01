@@ -43,8 +43,8 @@ Les vérifications portent sur les contrastes du texte et des commandes, les ét
 
 ## Publication sur GitHub Pages
 
-1. Dans les paramètres du dépôt Web, ouvre **Pages** et choisis **GitHub Actions** comme source.
-2. Sur `main`, lance **Actions → Vérification Web et GitHub Pages → Run workflow** en cochant **Publier le site sur GitHub Pages**.
-3. Le workflow publie `dist/` une fois les tests passés. Le lien du site apparaît dans l’environnement GitHub Pages.
+Dans **Settings → Pages**, la source doit être **GitHub Actions**. Chaque mise à jour de `main`, notamment après fusion d’une PR, lance les vérifications et publie automatiquement `dist/` si elles réussissent. Si `main` a avancé pendant les tests, le workflow ignore l’ancien build.
+
+Pour relancer une publication, sélectionne **Actions → Vérification Web et GitHub Pages → Run workflow** sur `main`, puis coche **Publier le site sur GitHub Pages**.
 
 [Paramètres GitHub Pages du dépôt](https://github.com/Virlez/Reviz-ISTQB-IA-web/settings/pages)
