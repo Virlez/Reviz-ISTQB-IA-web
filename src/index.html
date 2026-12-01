@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#101116">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Révise le CT-AI v2.0 en français avec des fiches illustrées, des quiz corrigés et un examen blanc chronométré.">
   <title>Réviz. · ISTQB® CT-AI v2.0</title>
+  <script src="assets/theme.js"></script>
   <link rel="stylesheet" href="assets/styles.css">
   <script type="module" src="assets/app.js"></script>
 </head>
@@ -23,7 +24,14 @@
             <span>Réviz<span class="accent">.</span></span>
           </a>
         </div>
-        <a class="progress-link" href="#progression" aria-label="Ma progression"></a>
+        <div class="masthead-actions">
+          <button class="theme-toggle icon-button" id="theme-toggle" type="button" aria-label="Mode sombre" aria-pressed="false" title="Mode sombre" hidden>
+            <svg class="theme-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg>
+            <svg class="theme-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg>
+            <span>Mode sombre</span>
+          </button>
+          <a class="progress-link" href="#progression" aria-label="Ma progression"></a>
+        </div>
       </div>
     </header>
     <nav class="navigation" aria-label="Navigation principale"></nav>
@@ -33,7 +41,7 @@
     </main>
   </div>
   <div id="storage-status" class="toast" role="status" hidden></div>
-  <dialog id="confirmation" aria-labelledby="confirmation-title">
+  <dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
     <h2 id="confirmation-title"></h2>
     <p id="confirmation-message"></p>
     <div class="button-group">
