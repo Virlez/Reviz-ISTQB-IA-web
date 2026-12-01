@@ -66,9 +66,19 @@ function metricDetail(metric) {
   return `<strong>${metric.formula}</strong><span>${metric.calculation} ${sign} <b>${percent.format(metric.result)}</b></span>`;
 }
 
+function roleLabel(role) {
+  if (role === 'numerator') return 'Numérateur';
+  if (role === 'denominator') return 'Autre terme';
+  return '';
+}
+
 function matrixCell(key, metric) {
   const {label, count} = confusion[key];
-  return `<td data-matrix-cell="${key}" data-matrix-role="${cellRole(metric, key)}"><strong>${count}</strong><abbr title="${label}">${key.toUpperCase()}</abbr></td>`;
+  const role = cellRole(metric, key);
+  return `<td data-matrix-cell="${key}" data-matrix-role="${role}">
+    <strong>${count}</strong><abbr title="${label}">${key.toUpperCase()}</abbr>
+    <span class="matrix-role-label">${roleLabel(role)}</span>
+  </td>`;
 }
 
 function confusionMatrix() {
@@ -86,7 +96,7 @@ function confusionMatrix() {
     <div class="matrix-legend"><span class="matrix-numerator">Numérateur</span><span class="matrix-denominator">Autres termes du dénominateur</span></div>
     <div class="metric-grid" role="group" aria-label="Choisir une métrique">
       ${Object.entries(metrics).map(([key, metric]) => `<button type="button" data-matrix-metric="${key}" aria-pressed="${key === active}">
-        <span>${metric.name}</span><strong>${percent.format(metric.result)}</strong></button>`).join('')}
+        <span>${metric.name}<span class="metric-selection" aria-hidden="true">✓</span></span><strong>${percent.format(metric.result)}</strong></button>`).join('')}
     </div>
     <div class="metric-detail" data-metric-detail aria-live="polite">${metricDetail(metrics[active])}</div>
   </figure>`;
@@ -98,7 +108,9 @@ export function selectConfusionMetric(figure, key) {
     button.setAttribute('aria-pressed', String(button.dataset.matrixMetric === key));
   }
   for (const cell of figure.querySelectorAll('[data-matrix-cell]')) {
-    cell.dataset.matrixRole = cellRole(metric, cell.dataset.matrixCell);
+    const role = cellRole(metric, cell.dataset.matrixCell);
+    cell.dataset.matrixRole = role;
+    cell.querySelector('.matrix-role-label').textContent = roleLabel(role);
   }
   figure.querySelector('[data-metric-detail]').innerHTML = metricDetail(metric);
 }

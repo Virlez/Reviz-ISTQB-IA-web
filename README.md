@@ -35,6 +35,12 @@ npm run test:e2e
 | Système | Les scénarios Android ont été adaptés à Playwright sur Chromium en bureau et en vue mobile. Ils couvrent les fiches, le quiz, l’examen à 60 ou 75 minutes, la reprise, l’expiration et le fonctionnement hors connexion au sous-chemin de Pages. Les tests d’affichage vérifient aussi les tablettes en portrait et en paysage, les téléphones de 320 pixels de large, la calculatrice en paysage et le texte à 200 %. |
 | Mutation | Dix changements ciblés sont injectés dans une copie temporaire. Chaque changement doit déclencher l’échec du test attendu. |
 
+## Accessibilité
+
+Le bouton **Mode sombre** permet de choisir le thème. Réviz suit le réglage de l’appareil au premier lancement et mémorise ensuite le choix dans le navigateur.
+
+Les vérifications portent sur les contrastes du texte et des commandes, les états lisibles sans la couleur, le focus au clavier, le lien d’évitement et les dialogues. Playwright mesure les contrastes de la palette et axe vérifie les principaux écrans dans les deux thèmes. Les contrôles automatisés couvrent une partie des critères. Un audit RGAA complet comprend aussi des vérifications manuelles avec des technologies d’assistance. [Critères et tests RGAA](https://accessibilite.numerique.gouv.fr/methode/criteres-et-tests/)
+
 ## Publication sur GitHub Pages
 
 1. Dans les paramètres du dépôt Web, ouvre **Pages** et choisis **GitHub Actions** comme source.

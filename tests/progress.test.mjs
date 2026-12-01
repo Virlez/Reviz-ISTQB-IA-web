@@ -100,9 +100,9 @@ test('la recherche combine plusieurs mots et ignore la casse et les accents', ()
 
 test('les quatre indicateurs affichent les taux de la matrice de confusion', () => {
   const rendered = studyVisual('confusion-matrix');
-  assert.match(rendered, /Exactitude<\/span><strong>84\s%/);
-  assert.match(rendered, /Précision<\/span><strong>60\s%/);
-  assert.match(rendered, /Rappel<\/span><strong>81,8\s%/);
-  assert.match(rendered, /Score F1<\/span><strong>69,2\s%/);
+  assert.match(rendered, /Exactitude[^\n]*<strong>84\s%/);
+  assert.match(rendered, /Précision[^\n]*<strong>60\s%/);
+  assert.match(rendered, /Rappel[^\n]*<strong>81,8\s%/);
+  assert.match(rendered, /Score F1[^\n]*<strong>69,2\s%/);
   assert.match(rendered, /18 ÷ \(18 \+ 12\) = <b>60\s%/);
 });

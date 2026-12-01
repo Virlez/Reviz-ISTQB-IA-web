@@ -130,12 +130,18 @@ function run(data, storage) {
     }
     drawNavigation(route);
     screen.innerHTML = html;
+    const heading = screen.querySelector('h1');
+    const title = route.view === 'accueil' ? 'ISTQB® CT-AI v2.0' : session && route.view === 'session'
+      ? `${mode === 'examen' ? 'Examen' : 'Quiz'} · Question ${session.position + 1} sur ${session.entries.length}`
+      : heading?.textContent || 'ISTQB® CT-AI v2.0';
+    document.title = `Réviz · ${title}`;
     if (route.view === 'session') syncChoices();
     updateTimer();
     if (resetScroll) window.scrollTo(0, 0);
     if (focus) {
-      const target = focus === 'screen' ? screen : screen.querySelector(focus);
-      if (target) target.focus({preventScroll: focus !== '#feedback'});
+      const target = focus === 'heading' ? heading || screen : screen.querySelector(focus);
+      if (focus === 'heading') target.tabIndex = -1;
+      target?.focus({preventScroll: focus !== '#feedback'});
     }
   }
 
@@ -245,6 +251,7 @@ function run(data, storage) {
     const mapButton = screen.querySelector('[aria-current="step"]');
     const full = selected.length === question.correct.length;
     mapButton.classList.toggle('answered', full);
+    mapButton.querySelector('.question-status').hidden = !full;
     mapButton.setAttribute('aria-label',
       `Question ${session.position + 1}${full ? ', réponse enregistrée' : ''}`);
   }
@@ -255,7 +262,7 @@ function run(data, storage) {
     mapOpen = Boolean(screen.querySelector('.jump-panel')?.open);
     session.position = position;
     save();
-    render({resetScroll: true, focus: 'screen'});
+    render({resetScroll: true, focus: 'heading'});
   }
 
   function practicePool(points) {
@@ -417,7 +424,7 @@ function run(data, storage) {
     mapOpen = false;
     onlyMistakes = false;
     expireExam();
-    render({resetScroll: true, focus: 'screen'});
+    render({resetScroll: true, focus: 'heading'});
   });
   document.addEventListener('visibilitychange', tick);
   window.setInterval(tick, 500);

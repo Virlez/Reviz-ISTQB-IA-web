@@ -35,12 +35,13 @@ export function examMetrics(exam, minutes = exam.minutes) {
 }
 
 function chapterList(chapters, read, brief = false) {
+  const heading = brief ? 'h3' : 'h2';
   return `<div class="chapter-list">${chapters.map(chapter => {
     const done = read.includes(chapter.id);
     return `<a class="card" href="#fiche/${chapter.id}">
       ${tile(chapter.icon, chapter.tone)}
       <div><span class="chapter-number">Chapitre ${chapter.id}${done ? ' · Lu' : ''}</span>
-      <h3>${escape(brief ? chapter.short : chapter.title)}</h3>
+      <${heading}>${escape(brief ? chapter.short : chapter.title)}</${heading}>
       <p class="chapter-meta">${escape(chapter.description)}</p></div>
       <span class="trailing${done ? ' done' : ''}">${icon(done ? 'circleCheck' : 'chevron', 18)}</span>
     </a>`;
@@ -232,11 +233,15 @@ function choice(question, originalIndex, position, selected, checked) {
   const correct = question.correct.includes(originalIndex);
   const status = checked && correct ? 'good' : checked && isSelected ? 'wrong' : isSelected ? 'selected' : '';
   const kind = question.correct.length === 1 ? 'radio' : 'checkbox';
+  const review = status === 'good' ? (isSelected ? 'Ta réponse · Réponse attendue' : 'Réponse attendue')
+    : status === 'wrong' ? 'Ta réponse · Incorrecte' : '';
   return `<label class="choice ${status}">
     <input type="${kind}" name="answer" value="${originalIndex}"${isSelected ? ' checked' : ''}${checked ? ' disabled' : ''}>
     <span class="letter" aria-hidden="true">${'ABCDEF'[position]}</span>
-    <span class="choice-text">${escape(question.choices[originalIndex])}</span>
-    ${status === 'good' ? icon('check', 17) : status === 'wrong' ? icon('cross', 17) : ''}
+    <span class="choice-body">
+      <span class="choice-text">${escape(question.choices[originalIndex])}</span>
+      ${review ? `<span class="choice-state">${review}</span>` : ''}
+    </span>
   </label>`;
 }
 
@@ -283,7 +288,7 @@ export function sessionView(session, mode, questionsById, mapOpen) {
     <details class="card jump-panel"${mapOpen ? ' open' : ''}><summary id="question-map-summary">Questions · ${answered}/${session.entries.length} complétées</summary>
       <div class="question-map">${session.entries.map((item, index) => {
         const full = (session.responses[item.id] || []).length === questionsById.get(item.id).correct.length;
-        return `<button data-action="jump" data-index="${index}" class="${full ? 'answered' : ''}" aria-label="Question ${index + 1}${full ? ', réponse enregistrée' : ''}"${index === session.position ? ' aria-current="step"' : ''}>${index + 1}</button>`;
+        return `<button data-action="jump" data-index="${index}" class="${full ? 'answered' : ''}" aria-label="Question ${index + 1}${full ? ', réponse enregistrée' : ''}"${index === session.position ? ' aria-current="step"' : ''}>${index + 1}<span class="question-status" aria-hidden="true"${full ? '' : ' hidden'}>✓</span></button>`;
       }).join('')}</div>
     </details>` : ''}
   </div>`;
@@ -322,7 +327,7 @@ export function correctionList(session, questionsById, onlyMistakes) {
     const full = selected.length === question.correct.length;
     const describe = answers => entry.order.filter(id => answers.includes(id)).map(id => question.choices[id]).join(' • ');
     return `<details class="card review">
-      <summary><span class="answer-verdict ${right ? 'correct' : full ? 'incorrect' : ''}">${icon(right ? 'check' : full ? 'cross' : 'info', 17)}<span class="visually-hidden">${right ? 'Correcte' : full ? 'Incorrecte' : 'Incomplète'}</span></span>
+      <summary><span class="answer-verdict ${right ? 'correct' : full ? 'incorrect' : ''}">${icon(right ? 'check' : full ? 'cross' : 'info', 17)} <span>${right ? 'Correcte' : full ? 'Incorrecte' : 'Incomplète'}</span></span>
       ${index + 1}. ${escape(question.prompt)}</summary>
       <div class="review-copy">
         <p><strong>Ta réponse</strong> · ${selected.length ? escape(describe(selected)) : 'Aucune'}</p>
