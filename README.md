@@ -56,8 +56,8 @@ Les vérifications portent sur les contrastes du texte et des commandes, les ét
 
 ## Publication sur GitHub Pages
 
-Dans **Settings → Pages**, la source doit être **GitHub Actions**. Chaque mise à jour de `main`, notamment après fusion d’une PR, lance les vérifications et publie automatiquement `dist/` si elles réussissent. Si `main` a avancé pendant les tests, le workflow ignore l’ancien build.
+Dans **Settings → Pages**, la source doit être **GitHub Actions**. L’activité **Validation Web · PR** exécute la suite complète ; une nouvelle révision annule l’exécution devenue obsolète de cette même PR. Sur `main`, l’activité **Publication Web** reconstruit toujours `dist/` depuis le commit à publier. Elle ne relance pas les tests si une validation réussie de la PR fusionnée prouve que le même arbre Git a déjà été testé. Un push direct, une fusion dont le contenu diffère, ou une preuve absente ou expirée impose la suite complète. Si `main` a avancé pendant la vérification, l’ancien build n’est pas publié.
 
-Pour relancer une publication, sélectionne **Actions → Vérification Web et GitHub Pages → Run workflow** sur `main`, puis coche **Publier le site sur GitHub Pages**.
+Pour relancer une publication, sélectionne **Actions → Vérification Web et GitHub Pages → Run workflow** sur `main`, puis coche **Publier le site sur GitHub Pages**. Sans cette case, l’exécution manuelle sert uniquement à refaire les tests.
 
 [Paramètres GitHub Pages du dépôt](https://github.com/Virlez/Reviz-ISTQB-IA-web/settings/pages)

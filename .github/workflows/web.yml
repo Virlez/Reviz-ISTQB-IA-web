@@ -1,4 +1,8 @@
 name: Vérification Web et GitHub Pages
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('Validation Web · PR #{0}', github.event.pull_request.number)
+      || (github.event_name == 'push' || inputs.publish) && format('Publication Web · {0}', github.ref_name)
+      || 'Validation Web manuelle' }}
 
 on:
   push:
@@ -14,13 +18,46 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  reuse:
+    name: Rechercher une validation de PR réutilisable
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      verified: ${{ steps.proof.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Comparer l’arbre Git à la preuve de validation
+        id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-validation.mjs reuse
+
   verify:
     name: Tests Web sur bureau et mobile
+    needs: reuse
+    if: >-
+      always() && !cancelled() &&
+      (needs.reuse.result != 'success' || needs.reuse.outputs.verified != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    outputs:
-      pages_ready: ${{ steps.pages.outcome == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,19 +80,59 @@ jobs:
           name: traces-playwright
           path: test-results/
           if-no-files-found: ignore
+
+      - name: Enregistrer l’arbre de la PR validée
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --quiet HEAD --
+          node scripts/reuse-validation.mjs record "$RUNNER_TEMP/verification-web.json"
+      - name: Déposer la preuve de validation
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-web-tree-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification-web.json
+          retention-days: 14
+          if-no-files-found: error
+
+  package:
+    name: Construire le site Pages
+    needs: [reuse, verify]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)) &&
+      (needs.verify.result == 'success' || (needs.reuse.result == 'success' && needs.reuse.outputs.verified == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pages_ready: ${{ steps.pages.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm run build
       - name: Préparer le site pour Pages
         id: pages
-        if: >-
-          github.ref == 'refs/heads/main' &&
-          (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
 
   deploy:
     name: Publier sur GitHub Pages
-    needs: verify
-    if: needs.verify.outputs.pages_ready == 'true'
+    needs: package
+    if: ${{ always() && !cancelled() && needs.package.result == 'success' && needs.package.outputs.pages_ready == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
