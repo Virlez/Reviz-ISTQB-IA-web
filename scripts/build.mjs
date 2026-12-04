@@ -4,7 +4,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 const source = new URL('../src/', import.meta.url);
 const dist = new URL('../dist/', import.meta.url);
 const assets = (await readdir(new URL('assets/', source))).sort();
-const files = ['index.html', 'study-content.json', 'study-content-genai.json', ...assets.map(name => `assets/${name}`)];
+const files = ['index.html', 'study-content.json', 'study-content-genai.json', 'study-details-ct-ai.json', 'study-details-ct-genai.json', ...assets.map(name => `assets/${name}`)];
 const worker = await readFile(new URL('offline.js', source), 'utf8');
 const hash = createHash('sha256');
 hash.update(worker);

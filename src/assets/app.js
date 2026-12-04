@@ -2,6 +2,7 @@ import { icon } from './icons.js';
 import { createProgressStore, finishSession, isExamDue } from './progress.js';
 import { certifications, parseRoute, routeHref } from './certifications.js';
 import { mountCalculator } from './calculator.js';
+import { addChapterDetails } from './study-details.js';
 import { selectConfusionMetric } from './study-visuals.js';
 import { shuffle, practiceQuestions, drawPracticeQuestions, drawMockQuestions, makeSession, isCorrect, scoreSession } from './engine.js';
 import {
@@ -27,7 +28,15 @@ async function loadCertification(profile) {
   try {
     const response = await fetch(new URL(`../${profile.file}`, import.meta.url));
     if (!response.ok) throw new Error(`Contenu indisponible (${response.status})`);
-    const data = await response.json();
+    const baseData = await response.json();
+    let data = baseData;
+    try {
+      const supplement = await fetch(new URL(`../${profile.detailsFile}`, import.meta.url));
+      if (!supplement.ok) throw new Error(`Détail indisponible (${supplement.status})`);
+      data = addChapterDetails(baseData, await supplement.json());
+    } catch (error) {
+      console.warn(`Les cours détaillés ${profile.title} n’ont pas pu être chargés.`, error);
+    }
     for (const url of [data.officialUrl, data.syllabusUrl, ...(data.resources ?? []).map(resource => resource.url)]) {
       if (url !== undefined && new URL(url).protocol !== 'https:') throw new Error('Lien de ressource invalide');
     }
@@ -316,6 +325,12 @@ function run(packs) {
     switch (action) {
       case 'back': back(); break;
       case 'reload-pack': location.reload(); break;
+      case 'jump-study': {
+        const heading = document.getElementById(button.dataset.section);
+        heading?.focus({preventScroll: true});
+        heading?.scrollIntoView({block: 'start'});
+        break;
+      }
       case 'open-calculator':
         if (mode === 'examen' && expireExam()) break;
         calculator.open(mode === 'examen');

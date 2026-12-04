@@ -7,6 +7,8 @@ export const certifications = {
     subject: 'Test d’IA.',
     version: '2.0',
     file: 'study-content.json',
+    detailsFile: 'study-details-ct-ai.json',
+    syllabusUrl: 'https://cftl.fr/wp-content/uploads/2026/06/ISTQB-_CT-AI_Syllabus_v2.0-FR.pdf',
     storageKey: progressKey,
   },
   'ct-genai': {
@@ -15,6 +17,7 @@ export const certifications = {
     subject: 'IA générative.',
     version: '1.1',
     file: 'study-content-genai.json',
+    detailsFile: 'study-details-ct-genai.json',
     storageKey: 'reviz-istqb-ia-web:ct-genai:1.1:progress:v1',
   },
 };

@@ -1,6 +1,8 @@
 import { icon } from './icons.js';
 import { examFormat, isCorrect, practiceQuestions, scoreSession } from './engine.js';
 import { studyVisual } from './study-visuals.js';
+import { activeRecall, detailedStudy, detailSearchTerms, studyShortcuts } from './study-details.js';
+import { escape } from './html.js';
 import { certifications, routeHref } from './certifications.js';
 
 export const navigation = [
@@ -10,8 +12,6 @@ export const navigation = [
   ['examen', 'timer', 'Examen'],
 ];
 
-const characters = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
-const escape = value => String(value).replace(/[&<>"']/g, character => characters[character]);
 const plural = (number, singular, multiple = singular + 's') => number === 1 ? singular : multiple;
 const formatPoints = (points, total) => `${points}/${total} ${plural(total, 'point')}`;
 const tile = (symbol, tone) => `<span class="tile ${escape(tone)}">${icon(symbol)}</span>`;
@@ -124,7 +124,7 @@ export function filterChapters(chapters, search) {
   return chapters.filter(chapter => {
     const revisionText = chapter.revisionCards.flatMap(({section, title, points, example, pitfall}) =>
       [section, title, ...points, example, pitfall]);
-    const text = fold([chapter.title, chapter.description, chapter.introduction, chapter.takeaway, ...chapter.topics.flat(2), ...revisionText, ...(chapter.objectives ?? []).flatMap(({code, description}) => [code, description])].join(' '));
+    const text = fold([chapter.title, chapter.description, chapter.introduction, chapter.takeaway, ...chapter.topics.flat(2), ...revisionText, ...detailSearchTerms(chapter.study), ...(chapter.objectives ?? []).flatMap(({code, description}) => [code, description])].join(' '));
     return words.every(word => text.includes(word));
   });
 }
@@ -159,11 +159,17 @@ function revisionCard(card, chapter, expanded) {
 
 export function fiche(chapter, state, data, profile) {
   const read = state.read.includes(chapter.id);
+  const syllabus = new URL(data.syllabusUrl ?? profile.syllabusUrl ?? data.officialUrl);
+  const firstPage = chapter.pages?.match(/^[0-9]+/)?.[0];
+  if (firstPage && syllabus.pathname.endsWith('.pdf')) syllabus.hash = `page=${firstPage}`;
   return page(`Chapitre ${chapter.id} · Syllabus v${profile.version}`, chapter.title, chapter.introduction, `<div class="stack">
+    ${studyShortcuts(chapter.study)}
     <section class="stack chapter-section" aria-labelledby="express-title">
-      <h2 id="express-title">Fiches express</h2>
+      <h2 id="express-title" tabindex="-1">Fiches express</h2>
       ${chapter.revisionCards.map((card, index) => revisionCard(card, chapter, index === 0)).join('')}
     </section>
+    ${detailedStudy(chapter.study)}
+    ${activeRecall(chapter.study)}
     <section class="stack chapter-section" aria-labelledby="summary-title">
       <h2 id="summary-title">Synthèse du chapitre</h2>
       ${chapter.topics.map(([section, title, paragraphs]) => `<section class="card topic">
@@ -183,7 +189,7 @@ export function fiche(chapter, state, data, profile) {
       </button>
       <a class="button secondary" href="${routeHref(profile.id, 'entrainement', chapter.id)}">${icon('bolt', 18)}Réviser ce chapitre</a>
     </div>
-    <p class="footnote"><a href="${escape(data.syllabusUrl ?? data.officialUrl)}">Syllabus officiel ${profile.title}</a>${chapter.pages ? `, pages ${escape(chapter.pages)}.` : '.'}</p>
+    <p class="footnote"><a href="${escape(syllabus.href)}">Syllabus officiel ${profile.title}</a>${chapter.pages ? `, pages ${escape(chapter.pages)}.` : '.'}</p>
   </div>`);
 }
 
