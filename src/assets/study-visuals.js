@@ -3,7 +3,10 @@ function aiTypes() {
     <figcaption>Types d’IA</figcaption>
     <h4>Par capacité</h4>
     <ul class="ai-capabilities">
-      <li><strong>IA étroite</strong><span>Tâches spécialisées</span></li>
+      <li>
+        <strong>IA étroite (restreinte)</strong><span>Tâches spécialisées</span>
+        <span class="ai-frontier"><strong>IA de pointe (Frontier AI)</strong><span>Sous-ensemble avancé de l’IA étroite.</span></span>
+      </li>
       <li><strong>IA générale</strong><span>Polyvalence comparable à celle de l’humain</span></li>
       <li><strong>Super-IA</strong><span>Capacités supérieures à celles de l’humain, hypothétiques</span></li>
     </ul>

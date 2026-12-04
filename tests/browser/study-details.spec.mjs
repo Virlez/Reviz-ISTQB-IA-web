@@ -3,6 +3,25 @@ import { expect, test } from '@playwright/test';
 
 const inspect = (page, name) => page.getByRole('region', {name, exact: true});
 
+test('situe l’IA de pointe dans l’IA étroite dans le schéma et le rappel du chapitre 1', async ({page}) => {
+  await page.setViewportSize({width:320,height:680});
+  await page.goto('./#fiches');
+  await page.getByRole('searchbox').fill('Frontier AI');
+  await page.getByRole('link', {name:/Chapitre 1.*Introduction/}).click();
+  await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
+  const narrowAi = page.locator('.ai-capabilities > li').first();
+  await expect(narrowAi.getByText('IA étroite (restreinte)', {exact:true})).toBeVisible();
+  await expect(narrowAi.getByText('IA de pointe (Frontier AI)', {exact:true})).toBeVisible();
+  const lesson = inspect(page, 'Cours détaillé').locator('details').filter({hasText:'Portée, technologies et IA générative'});
+  await lesson.locator('summary').click();
+  await expect(lesson.getByText(/L’IA de pointe \(Frontier AI\) appartient à l’IA étroite/)).toBeVisible();
+  const reminder = inspect(page, 'Rappel actif').locator('details').filter({hasText:'À quelle catégorie appartient l’IA de pointe'});
+  await reminder.locator('summary').click();
+  await expect(reminder.locator('.study-disclosure-content')).toContainText('sous-ensemble le plus avancé de l’IA étroite');
+  const widths = await page.evaluate(() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]);
+  expect(widths).toEqual([320, 320]);
+});
+
 test('lit un guide GenAI hors connexion, y accède au clavier et révèle un rappel', async ({page, context}) => {
   await page.goto('./#ct-genai/fiche/2');
   const deep = inspect(page, 'Cours détaillé');
