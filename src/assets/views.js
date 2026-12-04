@@ -99,7 +99,7 @@ function officialResources(resources) {
   return `<section class="home-section" aria-labelledby="official-title">
     <div class="section-heading"><h2 id="official-title">Ressources officielles</h2></div>
     <div class="card study-card">
-      <p class="muted">Les questions du quiz et de l’examen blanc Réviz sont des exercices originaux en français. Le sujet et le corrigé officiels sont à consulter séparément.</p>
+      <p class="muted">Les questions du quiz et de l’examen blanc Réviz sont des exercices originaux en français. Les sujets d’exemple et leurs corrigés sont disponibles séparément en anglais.</p>
       <ul class="resource-list">${resources.map(({label, url}) => `<li><a class="text-link" href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>
     </div>
   </section>`;
@@ -253,8 +253,9 @@ export function mockSetup(data, state, profile) {
       <div id="mock-metrics">${examMetrics(data.exam)}</div>
       <label class="checkbox"><input type="checkbox" id="extra-time">Temps majoré de 25 % (${data.exam.extendedMinutes} min)</label>
       <p class="small muted">Tu peux sauter une question et y revenir. Le chronomètre continue quand tu quittes l’écran.</p>
-      ${profile.id === 'ct-genai' ? `<p class="small muted">La banque actuelle contient un sujet de 40 questions originales. Les prochaines tentatives mélangent ces mêmes questions et leurs réponses.</p>
-        <a class="text-link" href="${escape(data.resources.find(resource => resource.kind === 'exam-questions').url)}">Consulter les questions officielles (anglais)</a>` : ''}
+      ${profile.id === 'ct-genai' ? `<p class="small muted">Chaque examen tire ${count} questions parmi ${data.questions.length} exercices originaux, selon la répartition officielle par objectif.</p>
+        <ul class="resource-list">${data.resources.filter(({kind}) => ['exam-questions', 'astqb-questions'].includes(kind))
+          .map(({url, label}) => `<li><a class="text-link" href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>` : ''}
       <div class="button-group"><button class="button ${state.examen && !state.examen.finished ? 'secondary' : 'primary'}" data-action="start-mock">${icon('timer', 18)}Démarrer l’examen</button></div>
     </section>
   </div>`);

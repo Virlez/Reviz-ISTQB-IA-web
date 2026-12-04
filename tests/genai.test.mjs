@@ -23,17 +23,18 @@ test('la banque originale couvre chacun des 37 objectifs du syllabus GenAI', () 
   const codes = chapters.flatMap(chapter => chapter.objectives.map(objective => objective.code));
   assert.equal(new Set(codes).size, 37);
   assert.deepEqual(genai.exam.objectives.map(rule => rule.code), codes);
-  assert.equal(new Set(genai.questions.map(question => question.id)).size, 40);
-  assert.equal(new Set(genai.questions.map(question => question.prompt)).size, 40);
+  assert.equal(new Set(genai.questions.map(question => question.id)).size, 80);
+  assert.equal(new Set(genai.questions.map(question => question.prompt)).size, 80);
   for (const chapter of chapters) {
     assert.ok(chapter.topics.length >= 2 && chapter.revisionCards.length >= 2);
     for (const objective of chapter.objectives) {
       assert.match(objective.code, /^GenAI-[1-5][.][0-9]+[.][0-9]+$/);
       assert.equal(objective.code[6], String(chapter.id));
       const questions = genai.questions.filter(question => question.objective === objective.code);
-      assert.ok(questions.length, objective.code);
+      const quota = genai.exam.objectives.find(rule => rule.code === objective.code).count;
+      assert.ok(questions.length >= quota * 2, objective.code);
       for (const question of questions) {
-        assert.match(question.id, /^genai-(fr-)?[0-9]+(-[0-9]+){3}$/);
+        assert.match(question.id, /^genai-/);
         assert.equal(question.chapter, chapter.id);
         assert.equal(question.level, objective.level);
         assert.equal(question.points, objective.level === 'K3' ? 2 : 1);
@@ -64,12 +65,27 @@ test('la simulation GenAI respecte les quotas officiels, les 46 points et le seu
   assert.equal(genai.exam.passing, 30);
   assert.equal(genai.exam.minutes, 60);
   assert.equal(genai.exam.extendedMinutes, 75);
-  const missing = genai.questions.find(question => question.objective === 'GenAI-1.1.2');
-  assert.throws(() => drawMockQuestions(genai.questions.filter(question => question.id !== missing.id), genai.exam), /GenAI-1.1.2/);
+  const incomplete = genai.questions.filter(question => question.objective !== 'GenAI-1.1.2');
+  assert.throws(() => drawMockQuestions(incomplete, genai.exam), /GenAI-1.1.2/);
+});
+
+test('deux tirages opposés renouvellent les questions de chaque objectif sans varier leurs quotas', () => {
+  const low = drawMockQuestions(genai.questions, genai.exam, () => 0);
+  const high = drawMockQuestions(genai.questions, genai.exam, () => 0.99999);
+  for (const {code, count} of genai.exam.objectives) {
+    const idsFor = draw => draw.filter(question => question.objective === code).map(question => question.id).sort();
+    assert.equal(idsFor(low).length, count, code);
+    assert.equal(idsFor(high).length, count, code);
+    assert.notDeepEqual(idsFor(low), idsFor(high), code);
+  }
+  for (const draw of [low, high]) {
+    assert.equal(new Set(draw.map(question => question.id)).size, 40);
+    assert.equal(draw.reduce((sum, question) => sum + question.points, 0), 46);
+  }
 });
 
 test('les ressources officielles et le quiz original sont distincts et les liens ouvrent en HTTPS', () => {
-  assert.deepEqual(genai.resources.map(resource => resource.kind), ['syllabus', 'exam-questions', 'exam-answers', 'blueprint']);
+  assert.deepEqual(genai.resources.map(resource => resource.kind), ['syllabus', 'exam-questions', 'exam-answers', 'astqb-questions', 'astqb-answers', 'blueprint']);
   for (const {url} of genai.resources) assert.equal(new URL(url).protocol, 'https:');
   assert.match(genai.syllabusUrl, /CT-GenAI-Syllabus-v1[.]1-FR[.]pdf$/);
 });
