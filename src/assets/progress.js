@@ -62,9 +62,10 @@ export function readProgress(data, raw) {
   if (!isRecord(snapshot)) snapshot = {};
   const chapters = new Set(data.chapters.map(chapter => chapter.id));
   const questions = new Map(data.questions.map(question => [question.id, question]));
+  const answerIds = new Set([...questions.keys()].map(String));
   const read = Array.isArray(snapshot.read) ? [...new Set(snapshot.read.filter(id => chapters.has(id)))] : [];
   const answers = Object.fromEntries(Object.entries(isRecord(snapshot.answers) ? snapshot.answers : {})
-    .filter(([id, right]) => String(Number(id)) === id && questions.has(Number(id)) && typeof right === 'boolean'));
+    .filter(([id, right]) => answerIds.has(id) && typeof right === 'boolean'));
 
   return {
     read, answers,
@@ -74,18 +75,18 @@ export function readProgress(data, raw) {
   };
 }
 
-export function createProgressStore(data, storage = () => window.localStorage) {
+export function createProgressStore(data, storage = () => window.localStorage, key = progressKey) {
   return {
     load(raw) {
       try {
-        return { state: readProgress(data, raw === undefined ? storage().getItem(progressKey) : raw), available: true };
+        return { state: readProgress(data, raw === undefined ? storage().getItem(key) : raw), available: true };
       } catch {
         return { state: readProgress(data, null), available: false };
       }
     },
     save(state) {
       try {
-        storage().setItem(progressKey, JSON.stringify(state));
+        storage().setItem(key, JSON.stringify(state));
         return true;
       } catch {
         return false;

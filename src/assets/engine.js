@@ -76,3 +76,26 @@ export function scoreSession(session, questionsById) {
   }
   return {correct, answered, points, total};
 }
+
+export function examFormat(exam) {
+  if (exam.objectives) {
+    return exam.objectives.reduce(({count, points}, rule) => ({
+      count: count + rule.count,
+      points: points + rule.count * rule.points,
+    }), {count: 0, points: 0});
+  }
+  return exam.distribution.reduce(({count, points}, [k2, k3]) => ({
+    count: count + k2 + k3,
+    points: points + k2 + k3 * 2,
+  }), {count: 0, points: 0});
+}
+
+export function drawMockQuestions(questions, exam, random = Math.random) {
+  if (!exam.objectives) return mockQuestions(questions, exam.distribution);
+  return shuffle(exam.objectives.flatMap(rule => {
+    const pool = questions.filter(question => !question.practiceOnly &&
+      question.objective === rule.code && question.level === rule.level && question.points === rule.points);
+    if (pool.length < rule.count) throw new RangeError(`Banque insuffisante pour ${rule.code}`);
+    return shuffle(pool, random).slice(0, rule.count);
+  }), random);
+}
