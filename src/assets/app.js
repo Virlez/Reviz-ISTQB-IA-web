@@ -1,8 +1,9 @@
 import { icon } from './icons.js';
-import { createProgressStore, finishSession, isExamDue, progressKey } from './progress.js';
+import { createProgressStore, finishSession, isExamDue } from './progress.js';
+import { certifications, parseRoute, routeHref } from './certifications.js';
 import { mountCalculator } from './calculator.js';
 import { selectConfusionMetric } from './study-visuals.js';
-import { shuffle, practiceQuestions, drawPracticeQuestions, mockQuestions, makeSession, isCorrect, scoreSession } from './engine.js';
+import { shuffle, practiceQuestions, drawPracticeQuestions, drawMockQuestions, makeSession, isCorrect, scoreSession } from './engine.js';
 import {
   navigation, dashboard, fiches, fiche, filterChapters, fichesResults, countOptions, practiceSetup,
   mockSetup, examMetrics, sessionView, resultView, correctionList, progressView,
@@ -12,6 +13,8 @@ const screen = document.querySelector('#screen');
 const nav = document.querySelector('.navigation');
 const progressLink = document.querySelector('.progress-link');
 const backButton = document.querySelector('.back-button');
+const wordmark = document.querySelector('.wordmark');
+const trackLink = document.querySelector('.track-link');
 const storageStatus = document.querySelector('#storage-status');
 const dialog = document.querySelector('#confirmation');
 
@@ -20,36 +23,51 @@ document.querySelector('.skip-link').addEventListener('click', event => {
   screen.focus();
 });
 
-async function boot() {
+async function loadCertification(profile) {
   try {
-    const response = await fetch(new URL('../study-content.json', import.meta.url));
+    const response = await fetch(new URL(`../${profile.file}`, import.meta.url));
     if (!response.ok) throw new Error(`Contenu indisponible (${response.status})`);
     const data = await response.json();
-    const officialUrl = new URL(data.officialUrl);
-    if (officialUrl.protocol !== 'https:') throw new Error('Lien de syllabus invalide');
-    const storage = createProgressStore(data);
-    run(data, storage);
+    for (const url of [data.officialUrl, data.syllabusUrl, ...(data.resources ?? []).map(resource => resource.url)]) {
+      if (url !== undefined && new URL(url).protocol !== 'https:') throw new Error('Lien de ressource invalide');
+    }
+    const storage = createProgressStore(data, undefined, profile.storageKey);
+    return {
+      data, storage,
+      questionsById: new Map(data.questions.map(question => [question.id, question])),
+      chaptersById: new Map(data.chapters.map(chapter => [chapter.id, chapter])),
+    };
   } catch (error) {
-    console.error(error);
-    screen.innerHTML = `<div class="page card empty-card"><h1>Réviz. est indisponible</h1>
-      <p class="muted">Le contenu de révision n’a pas pu être chargé.</p>
-      <button class="button secondary" type="button">Réessayer</button></div>`;
-    screen.querySelector('button').addEventListener('click', () => location.reload());
+    console.error(`Impossible de charger ${profile.title}.`, error);
+    return null;
   }
 }
 
-function run(data, storage) {
-  const loaded = storage.load();
-  let state = loaded.state;
-  let saved = loaded.available;
-  const questionsById = new Map(data.questions.map(question => [question.id, question]));
-  const chaptersById = new Map(data.chapters.map(chapter => [chapter.id, chapter]));
+async function boot() {
+  const entries = await Promise.all(Object.values(certifications).map(async profile =>
+    [profile.id, await loadCertification(profile)]));
+  run(Object.fromEntries(entries));
+}
+
+function run(packs) {
+  let profile, data, storage, state, saved, questionsById, chaptersById;
   const calculator = mountCalculator(document.querySelector('#calculator'));
   const calculatorClock = document.querySelector('#calculator-clock');
   let search = '';
   let mapOpen = false;
   let onlyMistakes = false;
   let onConfirm;
+
+  function activateCertification(id) {
+    if (profile?.id === id) return;
+    profile = certifications[id];
+    ({data, storage, questionsById, chaptersById} = packs[id] ?? {});
+    const loaded = storage?.load();
+    state = loaded?.state;
+    saved = Boolean(loaded?.available);
+    search = '';
+    showStorageStatus(!data || saved);
+  }
 
   function showStorageStatus(available) {
     storageStatus.hidden = available;
@@ -62,12 +80,11 @@ function run(data, storage) {
   }
 
   function currentRoute() {
-    const [view = '', argument = ''] = location.hash.slice(1).split('/');
-    return {view: view || 'accueil', argument};
+    return parseRoute(location.hash);
   }
 
   function go(view, argument) {
-    const href = '#' + view + (argument ? '/' + argument : '');
+    const href = routeHref(profile.id, view, argument);
     if (location.hash !== href) location.hash = href;
   }
 
@@ -90,9 +107,17 @@ function run(data, storage) {
 
   function drawNavigation(route) {
     const section = activeMode(route) || (route.view === 'fiche' ? 'fiches' : route.view);
-    nav.innerHTML = `<span class="nav-caption">Révision CT-AI</span>${navigation.map(([id, pictogram, label]) =>
-      `<a class="nav-link" href="#${id}"${section === id ? ' aria-current="page"' : ''}>
+    nav.innerHTML = `<span class="nav-caption">Révision ${profile.title}</span>${navigation.map(([id, pictogram, label]) =>
+      `<a class="nav-link" href="${routeHref(profile.id, id)}"${section === id ? ' aria-current="page"' : ''}>
       <span class="nav-icon">${icon(pictogram, 20)}</span><span>${label}</span></a>`).join('')}`;
+    const alternate = certifications[profile.id === 'ct-ai' ? 'ct-genai' : 'ct-ai'];
+    trackLink.href = routeHref(alternate.id);
+    trackLink.setAttribute('aria-label', `Passer au ${alternate.title}`);
+    trackLink.title = `Passer au ${alternate.title}`;
+    trackLink.innerHTML = `${icon('layers', 18)}<span>${alternate.title}</span>`;
+    trackLink.hidden = false;
+    wordmark.href = routeHref(profile.id);
+    progressLink.href = routeHref(profile.id, 'progression');
     progressLink.innerHTML = `${icon('chart', 19)}<span>Ma progression</span>`;
     progressLink.toggleAttribute('aria-current', route.view === 'progression');
     if (route.view === 'progression') progressLink.setAttribute('aria-current', 'page');
@@ -101,39 +126,47 @@ function run(data, storage) {
 
   function render({resetScroll = false, focus = null} = {}) {
     const route = currentRoute();
+    drawNavigation(route);
+    if (!data) {
+      document.title = `Réviz · ${profile.title}`;
+      screen.innerHTML = `<div class="page card empty-card"><h1>${profile.title} est indisponible</h1>
+        <p class="muted">Le contenu de révision n’a pas pu être chargé.</p>
+        <button class="button secondary" type="button" data-action="reload-pack">Réessayer</button></div>`;
+      if (focus) screen.focus();
+      return;
+    }
     const mode = activeMode(route);
     const session = state[mode];
     const chapter = chaptersById.get(Number(route.argument));
     let html;
     switch (route.view) {
-      case 'accueil': html = dashboard(data, state); break;
-      case 'fiches': html = fiches(data, state, search); break;
-      case 'fiche': html = chapter ? fiche(chapter, state, data.officialUrl) : fiches(data, state, search); break;
-      case 'entrainement': html = practiceSetup(data, state, chapter?.id); break;
-      case 'examen': html = mockSetup(data, state); break;
-      case 'progression': html = progressView(data, state); break;
+      case 'accueil': html = dashboard(data, state, profile); break;
+      case 'fiches': html = fiches(data, state, profile, search); break;
+      case 'fiche': html = chapter ? fiche(chapter, state, data, profile) : fiches(data, state, profile, search); break;
+      case 'entrainement': html = practiceSetup(data, state, chapter?.id, profile); break;
+      case 'examen': html = mockSetup(data, state, profile); break;
+      case 'progression': html = progressView(data, state, profile); break;
       case 'session':
         if (!session || session.finished) {
           go(session?.finished ? 'bilan' : mode || 'accueil', session?.finished ? mode : '');
           return;
         }
-        html = sessionView(session, mode, questionsById, mapOpen);
+        html = sessionView(session, mode, questionsById, mapOpen, profile.id);
         break;
       case 'bilan':
         if (!session?.finished) {
           go(mode || 'accueil');
           return;
         }
-        html = resultView(session, mode, data, questionsById, onlyMistakes);
+        html = resultView(session, mode, data, questionsById, onlyMistakes, profile.id);
         break;
-      default: html = dashboard(data, state);
+      default: html = dashboard(data, state, profile);
     }
-    drawNavigation(route);
     screen.innerHTML = html;
     const heading = screen.querySelector('h1');
-    const title = route.view === 'accueil' ? 'ISTQB® CT-AI v2.0' : session && route.view === 'session'
+    const title = route.view === 'accueil' ? `ISTQB® ${profile.title}` : session && route.view === 'session'
       ? `${mode === 'examen' ? 'Examen' : 'Quiz'} · Question ${session.position + 1} sur ${session.entries.length}`
-      : heading?.textContent || 'ISTQB® CT-AI v2.0';
+      : heading?.textContent || `ISTQB® ${profile.title}`;
     document.title = `Réviz · ${title}`;
     if (route.view === 'session') syncChoices();
     updateTimer();
@@ -205,7 +238,7 @@ function run(data, storage) {
   }
 
   function expireExam() {
-    if (!isExamDue(state.examen)) return false;
+    if (!isExamDue(state?.examen)) return false;
     finish('examen', true);
     return true;
   }
@@ -267,8 +300,9 @@ function run(data, storage) {
 
   function practicePool(points) {
     const chapter = Number(screen.querySelector('#practice-chapter').value);
-    const set = screen.querySelector('#practice-set').value;
-    return practiceQuestions(data.questions, chapter, set, points);
+    const set = screen.querySelector('#practice-set')?.value;
+    const level = screen.querySelector('#practice-level')?.value;
+    return practiceQuestions(data.questions, chapter, set, points).filter(question => !level || level === question.level);
   }
 
   document.addEventListener('click', event => {
@@ -277,10 +311,11 @@ function run(data, storage) {
     const action = button.dataset.action;
     const route = currentRoute();
     const mode = activeMode(route);
-    const session = state[mode];
+    const session = state?.[mode];
 
     switch (action) {
       case 'back': back(); break;
+      case 'reload-pack': location.reload(); break;
       case 'open-calculator':
         if (mode === 'examen' && expireExam()) break;
         calculator.open(mode === 'examen');
@@ -302,7 +337,7 @@ function run(data, storage) {
       }
       case 'start-mock': {
         const minutes = document.querySelector('#extra-time').checked ? data.exam.extendedMinutes : data.exam.minutes;
-        start('examen', mockQuestions(data.questions, data.exam.distribution), minutes);
+        start('examen', drawMockQuestions(data.questions, data.exam), minutes);
         break;
       }
       case 'check-answer': {
@@ -360,12 +395,12 @@ function run(data, storage) {
     if (event.target.id !== 'chapter-search') return;
     search = event.target.value;
     const filtered = filterChapters(data.chapters, search);
-    screen.querySelector('#chapter-search-results').innerHTML = fichesResults(filtered, state.read);
+    screen.querySelector('#chapter-search-results').innerHTML = fichesResults(filtered, state.read, profile.id);
   });
 
   screen.addEventListener('change', event => {
     const input = event.target;
-    if (['practice-chapter', 'practice-set', 'practice-points'].includes(input.id)) {
+    if (['practice-chapter', 'practice-set', 'practice-points', 'practice-level'].includes(input.id)) {
       if (input.id === 'practice-set') {
         const chapterControl = screen.querySelector('#practice-chapter');
         const series = practiceQuestions(data.questions, 0, input.value);
@@ -374,6 +409,15 @@ function run(data, storage) {
           option.disabled = option.value !== '0' && !chapters.has(Number(option.value));
         }
         if (chapterControl.selectedOptions[0].disabled) chapterControl.value = '0';
+      }
+      const levelControl = screen.querySelector('#practice-level');
+      if (levelControl && input !== levelControl) {
+        const chapter = Number(screen.querySelector('#practice-chapter').value);
+        const levels = new Set(practiceQuestions(data.questions, chapter).map(question => question.level));
+        for (const option of levelControl.options) {
+          option.disabled = Boolean(option.value) && !levels.has(option.value);
+        }
+        if (levelControl.selectedOptions[0].disabled) levelControl.value = '';
       }
       const pointsControl = screen.querySelector('#practice-points');
       if (input !== pointsControl) {
@@ -394,7 +438,7 @@ function run(data, storage) {
     } else if (input.id === 'only-mistakes') {
       onlyMistakes = input.checked;
       const session = state[activeMode()];
-      screen.querySelector('#correction-list').innerHTML = correctionList(session, questionsById, onlyMistakes);
+      screen.querySelector('#correction-list').innerHTML = correctionList(session, questionsById, onlyMistakes, profile.id);
     } else if (input.name === 'answer') {
       const mode = activeMode();
       const session = state[mode];
@@ -408,7 +452,7 @@ function run(data, storage) {
 
   backButton.innerHTML = icon('back', 23);
   window.addEventListener('storage', event => {
-    if (event.key !== progressKey && event.key !== null) return;
+    if (!storage || (event.key !== profile.storageKey && event.key !== null)) return;
     const updated = storage.load();
     if (!updated.available) return;
     if (dialog.open) dialog.close('cancel');
@@ -423,12 +467,13 @@ function run(data, storage) {
     if (dialog.open) dialog.close('cancel');
     mapOpen = false;
     onlyMistakes = false;
+    activateCertification(currentRoute().id);
     expireExam();
     render({resetScroll: true, focus: 'heading'});
   });
   document.addEventListener('visibilitychange', tick);
   window.setInterval(tick, 500);
-  showStorageStatus(loaded.available);
+  activateCertification(currentRoute().id);
   expireExam();
   render();
 }

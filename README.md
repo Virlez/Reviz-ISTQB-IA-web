@@ -1,10 +1,17 @@
-# Réviz · ISTQB® CT-AI v2.0
+# Réviz · ISTQB® CT-AI et CT-GenAI
 
-Réviz aide à préparer la certification ISTQB® Test d’IA avec sept chapitres, quatorze fiches express et 270 questions en français. Le quiz permet de travailler par chapitre, série et barème. L’examen blanc suit la répartition officielle de 40 questions sur 44 points et propose un temps de 60 ou 75 minutes. Les questions qui demandent un calcul ouvrent une calculatrice à la demande.
+Réviz propose deux parcours indépendants en français. Après avoir ouvert le site, sélectionne l’autre certification dans l’en-tête ou sur l’accueil.
 
-La progression, les sessions et l’historique sont enregistrés dans le navigateur. Après une première visite en HTTPS, le site peut s’ouvrir hors connexion. La progression dépend du navigateur et de son espace de stockage.
+| Parcours | Révision | Simulation Réviz |
+| --- | --- | --- |
+| CT-AI v2.0 | 7 chapitres, 14 fiches express, 270 questions | 40 questions sur 44 points, seuil à 29 |
+| CT-GenAI v1.1 | 5 chapitres, 37 objectifs examinables et 40 questions corrigées originales | 40 questions sur 46 points, seuil à 30 |
 
-Le contenu de révision provient de la version Android 1.6.0. Réviz est un support indépendant. [Sources de la version Android](https://github.com/Virlez/Reviz-ISTQB-IA/tree/v1.6.0) · [Syllabus ISTQB®](https://istqb.org/certifications/certified-tester-ai-testing-ct-ai/)
+Les deux simulations durent 60 minutes (75 avec la majoration de 25 %). La simulation GenAI reprend le barème et la répartition des [tables officielles ISTQB® v1.21, p. 30](https://istqb.org/wp-content/uploads/2026/11/ISTQB_Exam-Structure-Tables_v1.21.pdf#page=30) ; elle mélange le même jeu de questions tant que la banque ne contient qu’un sujet complet. Il ne s’agit pas de l’examen officiel.
+
+Chaque parcours garde sa progression, ses sessions et son historique dans le navigateur. Les anciens liens et la progression CT-AI sont conservés. Après une première visite en HTTPS, les contenus Réviz sont disponibles hors connexion. Les ressources officielles restent des liens externes.
+
+**Sources et droits :** CT-AI est issu de la [version Android 1.6.0](https://github.com/Virlez/Reviz-ISTQB-IA/tree/v1.6.0), alignée sur le [syllabus CT-AI](https://istqb.org/certifications/certified-tester-ai-testing-ct-ai/). Les synthèses et exercices CT-GenAI sont des créations pédagogiques indépendantes adossées au [syllabus officiel CT-GenAI v1.1 en français](https://cftl.fr/wp-content/uploads/2026/06/CT-GenAI-Syllabus-v1.1-FR.pdf) (© ISTQB®, auteurs Abbas Ahmad, Gualtiero Bazzana, Alessandro Collino, Olivier Denoo et Bruno Legeard ; traduction © CFTL). Le [sujet d’exemple officiel A](https://istqb.org/?download_id=6309&sdm_process_download=1) et son [corrigé](https://istqb.org/?download_id=6301&sdm_process_download=1) sont consultables en anglais auprès de l’ISTQB®, sans reproduction ni traduction dans l’application. Réviz n’est pas affilié à l’ISTQB®.
 
 ## Développement
 
@@ -15,7 +22,7 @@ npm ci
 npm start
 ```
 
-Le serveur local ouvre le site à l’adresse `http://127.0.0.1:4173/Reviz-ISTQB-IA-web/`. L’application utilise des modules JavaScript natifs, du HTML et du CSS. Les données se trouvent dans `src/study-content.json`. Le moteur de quiz, la persistance et le rendu sont séparés dans `src/assets/`.
+Le serveur local ouvre le site à l’adresse `http://127.0.0.1:4173/Reviz-ISTQB-IA-web/`. L’application utilise des modules JavaScript natifs, du HTML et du CSS. Les données se trouvent dans `src/study-content.json` (CT-AI) et `src/study-content-genai.json` (CT-GenAI). Les packs et les liens profonds sont déclarés dans `src/assets/certifications.js`. Le moteur de quiz, la persistance et le rendu sont séparés dans `src/assets/`.
 
 `npm run build` produit `dist/`, qui contient le site, ses ressources et le service worker. Toutes les adresses de ressources sont relatives pour fonctionner au sous-chemin d’un dépôt GitHub Pages.
 

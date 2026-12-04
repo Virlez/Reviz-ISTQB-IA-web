@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
-import { isCorrect, practiceQuestions, scoreSession } from './engine.js';
+import { examFormat, isCorrect, practiceQuestions, scoreSession } from './engine.js';
 import { studyVisual } from './study-visuals.js';
+import { certifications, routeHref } from './certifications.js';
 
 export const navigation = [
   ['accueil', 'home', 'Accueil'],
@@ -25,8 +26,7 @@ function page(eyebrow, title, description, content) {
 }
 
 export function examMetrics(exam, minutes = exam.minutes) {
-  const count = exam.distribution.flat().reduce((sum, number) => sum + number, 0);
-  const points = exam.distribution.reduce((sum, [k2, k3]) => sum + k2 + k3 * 2, 0);
+  const {count, points} = examFormat(exam);
   return `<dl class="metrics">
     <div><dt>Questions</dt><dd>${count}</dd></div>
     <div><dt>Durée</dt><dd>${minutes} min</dd></div>
@@ -34,11 +34,11 @@ export function examMetrics(exam, minutes = exam.minutes) {
   </dl>`;
 }
 
-function chapterList(chapters, read, brief = false) {
+function chapterList(chapters, read, id, brief = false) {
   const heading = brief ? 'h3' : 'h2';
   return `<div class="chapter-list">${chapters.map(chapter => {
     const done = read.includes(chapter.id);
-    return `<a class="card" href="#fiche/${chapter.id}">
+    return `<a class="card" href="${routeHref(id, 'fiche', chapter.id)}">
       ${tile(chapter.icon, chapter.tone)}
       <div><span class="chapter-number">Chapitre ${chapter.id}${done ? ' · Lu' : ''}</span>
       <${heading}>${escape(brief ? chapter.short : chapter.title)}</${heading}>
@@ -48,54 +48,71 @@ function chapterList(chapters, read, brief = false) {
   }).join('')}</div>`;
 }
 
-export function dashboard(data, state) {
+export function dashboard(data, state, profile) {
+  const alternate = certifications[profile.id === 'ct-ai' ? 'ct-genai' : 'ct-ai'];
+  const {count} = examFormat(data.exam);
   const next = data.chapters.find(chapter => !state.read.includes(chapter.id));
-  const target = next ? `#fiche/${next.id}` : '#fiches';
+  const target = next ? routeHref(profile.id, 'fiche', next.id) : routeHref(profile.id, 'fiches');
   const action = state.read.length === 0 ? 'Commencer à réviser' : next ? 'Reprendre les fiches' : 'Revoir les fiches';
   const modes = [
     ['fiches', 'book', 'teal', 'Fiches de révision', `${revisionCount(data.chapters)} fiches express et ${data.chapters.length} synthèses`],
     ['entrainement', 'bolt', 'orange', 'Quiz d’entraînement', `${data.questions.length} questions avec corrigés`],
-    ['examen', 'timer', 'purple', 'Examen blanc', '40 questions en temps limité'],
+    ['examen', 'timer', 'purple', 'Examen blanc', `${count} questions en temps limité`],
   ];
   return `<section class="hero" aria-labelledby="home-title">
     <div class="hero-copy">
-      <span class="eyebrow hero-chip">${icon('sparkles', 13)} Certification CT-AI v2.0</span>
-      <h1 id="home-title">Révise l’ISTQB® <span>Test d’IA.</span></h1>
+      <span class="eyebrow hero-chip">${icon('sparkles', 13)} Certification ${profile.title}</span>
+      <h1 id="home-title">Révise l’ISTQB® <span>${profile.subject}</span></h1>
       <p>Retrouve l’essentiel du syllabus et entraîne-toi avec des questions type examen.</p>
-      <a class="button primary" href="${target}">${icon('book', 17)}${action}</a>
+      <div class="button-group">
+        <a class="button primary" href="${target}">${icon('book', 17)}${action}</a>
+        <a class="button hero-alternate" href="${routeHref(alternate.id)}">${icon('layers', 17)} Passer au ${alternate.title}</a>
+      </div>
     </div>
   </section>
   <section class="home-section" aria-labelledby="modes-title">
     <div class="section-heading"><h2 id="modes-title">Modes de révision</h2></div>
-    <div class="mode-grid">${modes.map(([link, symbol, tone, title, description]) => `<a class="card mode-card" href="#${link}">
+    <div class="mode-grid">${modes.map(([link, symbol, tone, title, description]) => `<a class="card mode-card" href="${routeHref(profile.id, link)}">
       ${tile(symbol, tone)}<div><h3>${title}</h3><p>${description}</p></div>
       <span class="mode-arrow">${icon('chevron', 18)}</span>
     </a>`).join('')}</div>
   </section>
   <div class="home-details">
     <section class="home-section" aria-labelledby="chapters-title">
-      <div class="section-heading"><h2 id="chapters-title">Les chapitres</h2><a class="text-link" href="#fiches">Tout voir</a></div>
-      ${chapterList(data.chapters.slice(0, 3), state.read, true)}
+      <div class="section-heading"><h2 id="chapters-title">Les chapitres</h2><a class="text-link" href="${routeHref(profile.id, 'fiches')}">Tout voir</a></div>
+      ${chapterList(data.chapters.slice(0, 3), state.read, profile.id, true)}
     </section>
     <section class="home-section" aria-labelledby="format-title">
       <div class="section-heading"><h2 id="format-title">Format de l’examen</h2></div>
       <div class="card format-card">
         ${examMetrics(data.exam)}
-        <a class="button secondary compact" href="#examen">Préparer un examen blanc</a>
+        <a class="button secondary compact" href="${routeHref(profile.id, 'examen')}">Préparer un examen blanc</a>
       </div>
     </section>
   </div>
+  ${officialResources(data.resources)}
   <p class="footnote">Support de révision indépendant. <a href="${escape(data.officialUrl)}">Ressources officielles ISTQB®</a></p>`;
 }
 
-export function fiches(data, state, search = '') {
+function officialResources(resources) {
+  if (!resources?.length) return '';
+  return `<section class="home-section" aria-labelledby="official-title">
+    <div class="section-heading"><h2 id="official-title">Ressources officielles</h2></div>
+    <div class="card study-card">
+      <p class="muted">Les questions du quiz et de l’examen blanc Réviz sont des exercices originaux en français. Le sujet et le corrigé officiels sont à consulter séparément.</p>
+      <ul class="resource-list">${resources.map(({label, url}) => `<li><a class="text-link" href="${escape(url)}">${escape(label)}</a></li>`).join('')}</ul>
+    </div>
+  </section>`;
+}
+
+export function fiches(data, state, profile, search = '') {
   const visible = filterChapters(data.chapters, search);
-  return page('Syllabus 2.0', 'Fiches de révision',
+  return page(`Syllabus v${profile.version}`, 'Fiches de révision',
     `${state.read.length} / ${data.chapters.length} chapitres lus · ${revisionCount(data.chapters)} fiches express`, `
     <label class="search"><span class="visually-hidden">Rechercher dans les fiches</span>${icon('search', 20)}
       <input id="chapter-search" type="search" placeholder="Rechercher dans les fiches" value="${escape(search)}">
     </label>
-    <div id="chapter-search-results" aria-live="polite">${fichesResults(visible, state.read)}</div>`);
+    <div id="chapter-search-results" aria-live="polite">${fichesResults(visible, state.read, profile.id)}</div>`);
 }
 
 function fold(text) {
@@ -107,13 +124,13 @@ export function filterChapters(chapters, search) {
   return chapters.filter(chapter => {
     const revisionText = chapter.revisionCards.flatMap(({section, title, points, example, pitfall}) =>
       [section, title, ...points, example, pitfall]);
-    const text = fold([chapter.title, chapter.description, chapter.introduction, chapter.takeaway, ...chapter.topics.flat(2), ...revisionText].join(' '));
+    const text = fold([chapter.title, chapter.description, chapter.introduction, chapter.takeaway, ...chapter.topics.flat(2), ...revisionText, ...(chapter.objectives ?? []).flatMap(({code, description}) => [code, description])].join(' '));
     return words.every(word => text.includes(word));
   });
 }
 
-export function fichesResults(chapters, read) {
-  return chapters.length ? chapterList(chapters, read) :
+export function fichesResults(chapters, read, id) {
+  return chapters.length ? chapterList(chapters, read, id) :
     '<p class="card empty-card muted">Aucune fiche ne correspond à cette recherche.</p>';
 }
 
@@ -133,16 +150,16 @@ function revisionCard(card, chapter, expanded) {
       <div class="revision-note revision-example">
         <h3>${icon('flask', 17)} En pratique</h3><p>${escape(card.example)}</p>
       </div>
-      <div class="revision-note revision-pitfall">
+      ${card.pitfall ? `<div class="revision-note revision-pitfall">
         <h3>${icon('info', 17)} Piège fréquent</h3><p>${escape(card.pitfall)}</p>
-      </div>
+      </div>` : ''}
     </div>
   </details>`;
 }
 
-export function fiche(chapter, state, officialUrl) {
+export function fiche(chapter, state, data, profile) {
   const read = state.read.includes(chapter.id);
-  return page(`Chapitre ${chapter.id} · Syllabus v2.0`, chapter.title, chapter.introduction, `<div class="stack">
+  return page(`Chapitre ${chapter.id} · Syllabus v${profile.version}`, chapter.title, chapter.introduction, `<div class="stack">
     <section class="stack chapter-section" aria-labelledby="express-title">
       <h2 id="express-title">Fiches express</h2>
       ${chapter.revisionCards.map((card, index) => revisionCard(card, chapter, index === 0)).join('')}
@@ -154,25 +171,30 @@ export function fiche(chapter, state, officialUrl) {
         ${paragraphs.map(paragraph => `<p>${escape(paragraph)}</p>`).join('')}
       </section>`).join('')}
     </section>
-    <aside class="card takeaway"><h2>${icon('sparkles', 17)} À retenir</h2><p>${escape(chapter.takeaway)}</p></aside>
+    ${chapter.objectives?.length ? `<section class="stack chapter-section" aria-labelledby="objectives-title">
+      <h2 id="objectives-title">Objectifs d’apprentissage</h2>
+      <div class="card topic"><ul class="resource-list">${chapter.objectives.map(({code, level, description}) =>
+        `<li><strong>${escape(code)} · ${escape(level)}</strong> : ${escape(description)}</li>`).join('')}</ul></div>
+    </section>` : ''}
+    ${chapter.takeaway ? `<aside class="card takeaway"><h2>${icon('sparkles', 17)} À retenir</h2><p>${escape(chapter.takeaway)}</p></aside>` : ''}
     <div class="chapter-footer">
       <button class="button ${read ? 'secondary' : 'primary'}" data-action="read" aria-pressed="${read}">
         ${icon(read ? 'circleCheck' : 'check', 19)}${read ? 'Chapitre lu' : 'Marquer comme lu'}
       </button>
-      <a class="button secondary" href="#entrainement/${chapter.id}">${icon('bolt', 18)}Réviser ce chapitre</a>
+      <a class="button secondary" href="${routeHref(profile.id, 'entrainement', chapter.id)}">${icon('bolt', 18)}Réviser ce chapitre</a>
     </div>
-    <p class="footnote"><a href="${escape(officialUrl)}">Syllabus officiel CT-AI</a>, pages ${escape(chapter.pages)}.</p>
+    <p class="footnote"><a href="${escape(data.syllabusUrl ?? data.officialUrl)}">Syllabus officiel ${profile.title}</a>${chapter.pages ? `, pages ${escape(chapter.pages)}.` : '.'}</p>
   </div>`);
 }
 
-function resumeCard(session, mode) {
+function resumeCard(session, mode, id) {
   if (!session) return '';
   if (session.finished) return `<section class="card study-card"><h2>Dernier résultat</h2>
-    <div class="button-group"><a class="button secondary" href="#bilan/${mode}">Voir le corrigé</a></div>
+    <div class="button-group"><a class="button secondary" href="${routeHref(id, 'bilan', mode)}">Voir le corrigé</a></div>
   </section>`;
   return `<section class="card study-card"><h2>Session en cours</h2>
     <p class="muted">Question ${session.position + 1} sur ${session.entries.length}</p>
-    <div class="button-group"><a class="button primary" href="#session/${mode}">Reprendre</a></div>
+    <div class="button-group"><a class="button primary" href="${routeHref(id, 'session', mode)}">Reprendre</a></div>
   </section>`;
 }
 
@@ -184,20 +206,27 @@ export function countOptions(available, selected = 10) {
   return values.map(value => `<option value="${value}"${value === preferred ? ' selected' : ''}>${value} ${plural(value, 'question')}${value === available && value > 1 ? ' · toutes' : ''}</option>`).join('');
 }
 
-export function practiceSetup(data, state, chapter) {
+export function practiceSetup(data, state, chapter, profile) {
   const pool = practiceQuestions(data.questions, chapter);
   const availablePoints = new Set(pool.map(question => question.points));
   return page('Entraînement', 'Quiz corrigé', 'Valide chaque réponse pour découvrir le raisonnement et la section du syllabus à revoir.', `<div class="stack">
-    ${resumeCard(state.entrainement, 'entrainement')}
+    ${resumeCard(state.entrainement, 'entrainement', profile.id)}
     <section class="card study-card">
       <h2>${state.entrainement ? 'Nouveau quiz' : 'Composer un quiz'}</h2>
-      <label class="control" for="practice-set">Série</label>
-      <div class="select-wrap"><select id="practice-set">
-        <option value="">Toutes les questions</option>
-        <option value="istqb-a">Exercices inspirés du jeu A ISTQB</option>
-        <option value="astqb-v2">Exercices inspirés du jeu ASTQB</option>
-        <option value="gasq-en">Exercices inspirés de GASQ</option>
-      </select>${icon('chevron', 18)}</div>
+      ${profile.id === 'ct-ai' ? `
+        <label class="control" for="practice-set">Série</label>
+        <div class="select-wrap"><select id="practice-set">
+          <option value="">Toutes les questions</option>
+          <option value="istqb-a">Exercices inspirés du jeu A ISTQB</option>
+          <option value="astqb-v2">Exercices inspirés du jeu ASTQB</option>
+          <option value="gasq-en">Exercices inspirés de GASQ</option>
+        </select>${icon('chevron', 18)}</div>` : `
+        <p class="small muted">Banque d’exercices originaux en français.</p>
+        <label class="control" for="practice-level">Niveau cognitif</label>
+        <div class="select-wrap"><select id="practice-level">
+          <option value="">Tous les niveaux</option>
+          ${['K1', 'K2', 'K3'].map(level => `<option value="${level}"${pool.some(question => question.level === level) ? '' : ' disabled'}>${level}</option>`).join('')}
+        </select>${icon('chevron', 18)}</div>`}
       <label class="control" for="practice-chapter">Chapitre</label>
       <div class="select-wrap"><select id="practice-chapter">
         <option value="0">Tous les chapitres</option>
@@ -206,7 +235,7 @@ export function practiceSetup(data, state, chapter) {
       <label class="control" for="practice-points">Barème</label>
       <div class="select-wrap"><select id="practice-points">
         <option value="0">Mélanger les barèmes</option>
-        ${[1, 2, 3].map(points => `<option value="${points}"${availablePoints.has(points) ? '' : ' disabled'}>${points} ${plural(points, 'point')}</option>`).join('')}
+        ${(profile.id === 'ct-ai' ? [1, 2, 3] : [1, 2]).map(points => `<option value="${points}"${availablePoints.has(points) ? '' : ' disabled'}>${points} ${plural(points, 'point')}</option>`).join('')}
       </select>${icon('chevron', 18)}</div>
       <label class="control" for="practice-count">Nombre de questions</label>
       <div class="select-wrap"><select id="practice-count">${countOptions(pool.length)}</select>${icon('chevron', 18)}</div>
@@ -215,14 +244,17 @@ export function practiceSetup(data, state, chapter) {
   </div>`);
 }
 
-export function mockSetup(data, state) {
-  return page('Simulation CT-AI v2.0', 'Examen blanc', 'Réponds à 40 questions chronométrées. Tu verras ton score et le corrigé à la fin.', `<div class="stack">
-    ${resumeCard(state.examen, 'examen')}
+export function mockSetup(data, state, profile) {
+  const {count} = examFormat(data.exam);
+  return page(`Simulation ${profile.title}`, 'Examen blanc', `Réponds à ${count} questions chronométrées. Tu verras ton score et le corrigé à la fin.`, `<div class="stack">
+    ${resumeCard(state.examen, 'examen', profile.id)}
     <section class="card study-card">
       <h2>${state.examen ? 'Nouvel examen' : 'Conditions de la simulation'}</h2>
       <div id="mock-metrics">${examMetrics(data.exam)}</div>
-      <label class="checkbox"><input type="checkbox" id="extra-time">Temps majoré de 25 % (75 min)</label>
+      <label class="checkbox"><input type="checkbox" id="extra-time">Temps majoré de 25 % (${data.exam.extendedMinutes} min)</label>
       <p class="small muted">Tu peux sauter une question et y revenir. Le chronomètre continue quand tu quittes l’écran.</p>
+      ${profile.id === 'ct-genai' ? `<p class="small muted">La banque actuelle contient un sujet de 40 questions originales. Les prochaines tentatives mélangent ces mêmes questions et leurs réponses.</p>
+        <a class="text-link" href="${escape(data.resources.find(resource => resource.kind === 'exam-questions').url)}">Consulter les questions officielles (anglais)</a>` : ''}
       <div class="button-group"><button class="button ${state.examen && !state.examen.finished ? 'secondary' : 'primary'}" data-action="start-mock">${icon('timer', 18)}Démarrer l’examen</button></div>
     </section>
   </div>`);
@@ -245,7 +277,7 @@ function choice(question, originalIndex, position, selected, checked) {
   </label>`;
 }
 
-export function sessionView(session, mode, questionsById, mapOpen) {
+export function sessionView(session, mode, questionsById, mapOpen, id) {
   const mock = mode === 'examen';
   const entry = session.entries[session.position];
   const question = questionsById.get(entry.id);
@@ -272,7 +304,7 @@ export function sessionView(session, mode, questionsById, mapOpen) {
       ${checked ? `<div class="feedback" tabindex="-1" id="feedback">
         <h2 class="${right ? 'correct' : 'incorrect'}">${icon(right ? 'circleCheck' : 'cross', 18)} ${right ? 'Bonne réponse' : 'Réponse incorrecte'} · ${formatPoints(right ? question.points : 0, question.points)}</h2>
         <p>${escape(question.explanation)}</p>
-        <a class="text-link" href="#fiche/${question.chapter}">Revoir la fiche · § ${question.objective}</a>
+        <a class="text-link" href="${routeHref(id, 'fiche', question.chapter)}">Revoir la fiche · § ${escape(question.objective)}</a>
       </div>` : ''}
       ${mock ? '' : `<div class="button-group">
         ${checked
@@ -294,7 +326,7 @@ export function sessionView(session, mode, questionsById, mapOpen) {
   </div>`;
 }
 
-export function resultView(session, mode, data, questionsById, onlyMistakes) {
+export function resultView(session, mode, data, questionsById, onlyMistakes, id) {
   const score = scoreSession(session, questionsById);
   const mock = mode === 'examen';
   const missed = session.entries.length - score.correct;
@@ -307,18 +339,18 @@ export function resultView(session, mode, data, questionsById, onlyMistakes) {
       <p class="muted">${score.correct} ${plural(score.correct, 'bonne réponse')} sur ${session.entries.length}${unanswered ? ` · ${unanswered} ${plural(unanswered, 'question incomplète')}` : ''}${mock ? ` · Seuil à ${data.exam.passing} points` : ''}</p>
       <div class="button-group">
         ${missed ? `<button class="button primary" data-action="retry-missed">${icon('bolt', 18)}Revoir mes erreurs</button>` : ''}
-        <a class="button secondary" href="#${mode}">${mock ? 'Préparer un autre examen' : 'Composer un autre quiz'}</a>
+        <a class="button secondary" href="${routeHref(id, mode)}">${mock ? 'Préparer un autre examen' : 'Composer un autre quiz'}</a>
       </div>
     </section>
     <section aria-labelledby="correction-title">
       <div class="flex-between"><h2 id="correction-title">Corrigé détaillé</h2></div>
       ${missed ? `<label class="checkbox"><input type="checkbox" id="only-mistakes"${onlyMistakes ? ' checked' : ''}>Afficher uniquement les points à revoir</label>` : ''}
-      <div class="stack" id="correction-list">${correctionList(session, questionsById, onlyMistakes)}</div>
+      <div class="stack" id="correction-list">${correctionList(session, questionsById, onlyMistakes, id)}</div>
     </section>
   </div>`);
 }
 
-export function correctionList(session, questionsById, onlyMistakes) {
+export function correctionList(session, questionsById, onlyMistakes, id) {
   return session.entries.map((entry, index) => {
     const question = questionsById.get(entry.id);
     const selected = session.responses[entry.id] || [];
@@ -333,13 +365,13 @@ export function correctionList(session, questionsById, onlyMistakes) {
         <p><strong>Ta réponse</strong> · ${selected.length ? escape(describe(selected)) : 'Aucune'}</p>
         <p><strong>Réponse attendue</strong> · ${escape(describe(question.correct))}</p>
         <p>${escape(question.explanation)}</p>
-        <a class="text-link" href="#fiche/${question.chapter}">Revoir la fiche · § ${question.objective}</a>
+        <a class="text-link" href="${routeHref(id, 'fiche', question.chapter)}">Revoir la fiche · § ${escape(question.objective)}</a>
       </div>
     </details>`;
   }).join('');
 }
 
-export function progressView(data, state) {
+export function progressView(data, state, profile) {
   const answered = Object.keys(state.answers).length;
   const correct = Object.values(state.answers).filter(Boolean).length;
   const history = state.history.map(item => {
@@ -348,7 +380,7 @@ export function progressView(data, state) {
     return `<div class="history-item"><span>${mock ? 'Examen blanc' : 'Quiz corrigé'}<br><small class="muted">${date}</small></span>
       <strong>${formatPoints(item.points, item.total)}</strong></div>`;
   }).join('');
-  return page('Suivi local', 'Ma progression', '', `<div class="stack">
+  return page(`Suivi local · ${profile.title}`, 'Ma progression', '', `<div class="stack">
     <section class="card study-card"><h2>Ton parcours</h2>
       <dl class="metrics">
         <div><dt>Fiches lues</dt><dd>${state.read.length}/${data.chapters.length}</dd></div>
